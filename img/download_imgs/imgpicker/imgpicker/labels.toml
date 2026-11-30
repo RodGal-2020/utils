@@ -1,0 +1,74 @@
+# imgpicker configuration: labels (what an image IS) and kinds (what a CSV
+# row WANTS). Copy this file, edit it and pass it with --config.
+#
+# labels.<name>:
+#   keywords  words searched in titles, categories, tags and descriptions
+#             (any language; lower case)
+#   prompt    text used by CLIP (optional; only if open_clip is installed)
+#
+# kinds.<name>:
+#   prefer    labels that should be ranked first for this kind of row
+#   avoid     labels that should be ranked last (and hidden with "h")
+#   query_suffix  optional words appended to the query for some sources
+
+[labels.portrait]
+keywords = ["portrait", "porträt", "retrato", "ritratto", "painting of", "engraving of", "bildnis", "half-length", "oil on canvas"]
+prompt = "a painted or engraved portrait of a person"
+
+[labels.photo]
+keywords = ["photograph", "photo of", "fotografie", "fotografía", "headshot", "foto"]
+prompt = "a photograph of a person's face"
+
+[labels.gravestone]
+keywords = ["grave", "tomb", "gravestone", "headstone", "cemetery", "grab", "friedhof", "tombe", "cimetière", "sepulcro", "cementerio", "memorial plaque", "burial"]
+prompt = "a gravestone or tomb in a cemetery"
+
+[labels.statue]
+keywords = ["statue", "bust", "sculpture", "monument", "büste", "denkmal", "escultura", "busto", "relief"]
+prompt = "a statue or bust of a person"
+
+[labels.signature]
+keywords = ["signature", "autograph", "unterschrift", "firma", "signatur"]
+prompt = "a handwritten signature on paper"
+
+[labels.document]
+keywords = ["title page", "titelblatt", "frontispiece", "page", "book", "manuscript", "letter", "printed", "edition", "portada", "seite", "cover"]
+prompt = "a printed book page or title page"
+
+[labels.diagram]
+keywords = ["diagram", "chart", "graph", "plot", "table", "infographic", "map of"]
+prompt = "a chart or diagram"
+
+[labels.building]
+keywords = ["house", "building", "street", "plaque", "birthplace", "geburtshaus", "church", "university", "facade"]
+prompt = "a building or a street"
+
+[labels.object]
+keywords = ["stamp", "coin", "banknote", "medal", "briefmarke", "sello", "moneda", "billete"]
+prompt = "a postage stamp, coin or banknote"
+
+[kinds.person]
+prefer = ["portrait", "photo"]
+avoid = ["gravestone", "signature", "building", "object", "statue"]
+query_suffix = "portrait"
+
+[kinds.document]
+prefer = ["document"]
+avoid = ["gravestone", "building", "portrait", "photo"]
+query_suffix = "title page"
+
+[kinds.diagram]
+prefer = ["diagram"]
+avoid = ["gravestone", "portrait", "photo"]
+
+[kinds.artwork]
+prefer = ["portrait", "statue"]
+avoid = ["gravestone", "signature"]
+
+[kinds.place]
+prefer = ["building"]
+avoid = ["gravestone", "signature", "portrait"]
+
+[kinds.any]
+prefer = []
+avoid = []

@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>imgpicker</title>
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #fff; --ink: #1d232b; --muted: #6b7682; --line: #e2e6eb;
+    --accent: #1d5fd1; --good: #1f8a4c; --bad: #c0392b; --neutral: #7b8794;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg);
+         display: grid; grid-template-rows: 48px 1fr; grid-template-columns: 270px 1fr; }
+  header { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; padding: 0 16px;
+           background: var(--panel); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 16px; margin: 0; letter-spacing: .3px; }
+  .pill { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: #eef1f5; color: var(--muted); }
+  .pill.on { background: #e3f4ea; color: var(--good); }
+  .spacer { flex: 1; }
+  #progress { font-size: 13px; color: var(--muted); }
+  aside { overflow-y: auto; background: var(--panel); border-right: 1px solid var(--line); }
+  .row { display: flex; gap: 10px; align-items: center; padding: 8px 12px; cursor: pointer; border-left: 3px solid transparent; }
+  .row:hover { background: #f2f5f9; }
+  .row.active { background: #e9f0fc; border-left-color: var(--accent); }
+  .row .mini { width: 38px; height: 38px; border-radius: 6px; background: #eef1f5 center/cover no-repeat; flex: none;
+               display: grid; place-items: center; color: var(--muted); font-size: 11px; }
+  .row .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .meta { min-width: 0; flex: 1; }
+  .row .st { font-size: 15px; }
+  .row.done .st::after { content: "✓"; color: var(--good); }
+  .row.skipped { opacity: .5; }
+  .row.skipped .st::after { content: "–"; }
+  .row.loading .st::after { content: "…"; color: var(--muted); }
+  main { overflow-y: auto; padding: 16px 20px 40px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .bar h2 { margin: 0 8px 0 0; font-size: 20px; }
+  input[type=text] { flex: 1; min-width: 220px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+  select, button { font: inherit; padding: 6px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); cursor: pointer; }
+  button:hover { border-color: #c5ccd5; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  kbd { font: 11px ui-monospace, monospace; background: #eef1f5; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+  .chip { font-size: 12px; padding: 3px 9px; border-radius: 99px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; user-select: none; }
+  .chip.prefer { border-color: var(--good); color: var(--good); }
+  .chip.avoid { border-color: var(--bad); color: var(--bad); }
+  .chip.off { opacity: .35; text-decoration: line-through; }
+  .chip.toggle { border-style: dashed; }
+  .chip.toggle.active { background: var(--ink); color: #fff; border-color: var(--ink); border-style: solid; }
+  #status { font-size: 13px; color: var(--muted); margin-bottom: 12px; min-height: 18px; }
+  #status .err { color: var(--bad); }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+  .card { position: relative; background: var(--panel); border: 2px solid transparent; border-radius: var(--radius);
+          box-shadow: 0 1px 2px rgba(0,0,0,.06); cursor: pointer; overflow: hidden; transition: transform .08s, box-shadow .08s; }
+  .card:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,.10); }
+  .card.chosen { border-color: var(--good); }
+  .card.avoid img { filter: grayscale(.6); opacity: .75; }
+  .card img { display: block; width: 100%; height: 210px; object-fit: contain; background: #eef1f5; }
+  .card .badge { position: absolute; top: 8px; left: 8px; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 99px;
+                 color: #fff; background: var(--neutral); }
+  .card.prefer .badge { background: var(--good); }
+  .card.avoid .badge { background: var(--bad); }
+  .card .key { position: absolute; top: 8px; right: 8px; font: 11px ui-monospace, monospace; background: rgba(255,255,255,.9);
+               border-radius: 4px; padding: 1px 5px; color: var(--muted); }
+  .card .info { padding: 8px 10px 10px; }
+  .card .t { font-size: 12.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 34px; }
+  .card .s { font-size: 11.5px; color: var(--muted); display: flex; gap: 6px; margin-top: 4px; align-items: center; }
+  .card .s a { margin-left: auto; color: var(--muted); text-decoration: none; }
+  .card .s a:hover { color: var(--accent); }
+  .card .over { position: absolute; inset: 0; display: none; place-items: center; background: rgba(255,255,255,.7); font-size: 34px; color: var(--good); }
+  .card.chosen .over { display: grid; background: rgba(255,255,255,.25); }
+  .card.busy .over { display: grid; color: var(--muted); }
+  .card.busy .over::after { content: "⏳"; }
+  .card.chosen .over::after { content: "✓"; text-shadow: 0 0 6px #fff; }
+  #more { margin: 18px auto 0; display: block; }
+  #toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff;
+           padding: 8px 16px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  #toast.show { opacity: .92; }
+  #help { font-size: 12px; color: var(--muted); }
+  .empty { color: var(--muted); padding: 40px; text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <h1>imgpicker</h1>
+  <span id="progress"></span>
+  <span class="spacer"></span>
+  <span id="help"><kbd>↑</kbd><kbd>↓</kbd> row · <kbd>1</kbd>–<kbd>0</kbd> pick · <kbd>m</kbd> more · <kbd>s</kbd> skip · <kbd>h</kbd> hide avoided · <kbd>r</kbd> re-sort · <kbd>/</kbd> query</span>
+  <span id="clip" class="pill">CLIP</span>
+</header>
+<aside id="rows"></aside>
+<main>
+  <div class="bar">
+    <h2 id="title">…</h2>
+    <select id="kind" title="kind"></select>
+    <input id="query" type="text" placeholder="search query" title="Enter to search again">
+    <button id="search" class="primary">Search</button>
+    <button id="skip" title="s">Skip</button>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div id="status"></div>
+  <div id="grid"></div>
+  <button id="more" title="m">More results</button>
+</main>
+<div id="toast"></div>
+<script>
+const $ = (s) => document.querySelector(s);
+const state = { rows: [], kinds: [], labels: [], current: null, data: null, order: [], cards: new Map(),
+                hidden: new Set(), hideAvoided: false, outVersion: {} };
+
+async function api(path, body) {
+  const opt = body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {};
+  const r = await fetch(path, opt);
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("show"), 1600);
+}
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// ------------------------------------------------------------------ rows
+async function loadRows() {
+  const j = await api("/api/rows");
+  state.rows = j.rows; state.kinds = j.kinds; state.labels = j.labels;
+  const clip = $("#clip");
+  clip.textContent = "CLIP " + j.clip; clip.className = "pill" + (j.clip === "on" ? " on" : "");
+  clip.title = j.clip_error || "";
+  $("#kind").innerHTML = j.kinds.map((k) => `<option>${esc(k)}</option>`).join("");
+  renderRows();
+  const done = j.rows.filter((r) => r.chosen).length, skipped = j.rows.filter((r) => r.skipped).length;
+  $("#progress").textContent = `${done}/${j.rows.length} chosen${skipped ? ` · ${skipped} skipped` : ""} · ${j.sources.join(", ")}`;
+}
+function renderRows() {
+  $("#rows").innerHTML = state.rows.map((r) => {
+    const cls = ["row", r.file === state.current && "active", r.chosen && "done", r.skipped && "skipped", r.loading && "loading"].filter(Boolean).join(" ");
+    const v = state.outVersion[r.file] || 0;
+    const mini = r.chosen ? `style="background-image:url('/out/${encodeURIComponent(r.file)}.png?v=${v}')"` : "";
+    return `<div class="${cls}" data-file="${esc(r.file)}"><div class="mini" ${mini}>${r.chosen ? "" : r.count || ""}</div>
+      <div class="meta"><div class="name">${esc(r.file)}</div><div class="sub">${esc(r.query)} · ${esc(r.kind)}</div></div><span class="st"></span></div>`;
+  }).join("");
+  for (const el of document.querySelectorAll(".row")) el.onclick = () => openRow(el.dataset.file);
+}
+
+// ------------------------------------------------------------------ one row
+async function openRow(file) {
+  state.current = file; state.order = []; state.cards.clear(); $("#grid").innerHTML = "";
+  renderRows();
+  document.querySelector(".row.active")?.scrollIntoView({ block: "nearest" });
+  await refreshRow(true);
+}
+async function refreshRow(resort = false) {
+  const file = state.current; if (!file) return;
+  const d = await api("/api/row?file=" + encodeURIComponent(file));
+  if (file !== state.current) return;
+  state.data = d;
+  $("#title").textContent = d.file;
+  if (document.activeElement !== $("#query")) $("#query").value = d.query;
+  $("#kind").value = d.kind;
+  const ids = d.cands.map((c) => c.id);
+  if (resort) state.order = ids;
+  else state.order = state.order.filter((id) => ids.includes(id)).concat(ids.filter((id) => !state.order.includes(id)));
+  renderChips(); renderGrid(); renderStatus();
+}
+function renderChips() {
+  const d = state.data;
+  const present = new Set(d.cands.map((c) => c.label || "unlabeled"));
+  $("#chips").innerHTML = [...present].sort().map((l) => {
+    const cls = ["chip", d.prefer.includes(l) && "prefer", d.avoid.includes(l) && "avoid", state.hidden.has(l) && "off"].filter(Boolean).join(" ");
+    const n = d.cands.filter((c) => (c.label || "unlabeled") === l).length;
+    return `<span class="${cls}" data-label="${esc(l)}">${esc(l)} ${n}</span>`;
+  }).join("") + `<span class="chip toggle ${state.hideAvoided ? "active" : ""}" id="hideAv">hide avoided (h)</span>`;
+  for (const el of document.querySelectorAll(".chip[data-label]")) el.onclick = () => {
+    const l = el.dataset.label; state.hidden.has(l) ? state.hidden.delete(l) : state.hidden.add(l); renderChips(); renderGrid();
+  };
+  $("#hideAv").onclick = toggleAvoided;
+}
+function toggleAvoided() { state.hideAvoided = !state.hideAvoided; renderChips(); renderGrid(); }
+function visible() {
+  const byId = new Map(state.data.cands.map((c) => [c.id, c]));
+  return state.order.map((id) => byId.get(id)).filter((c) => c &&
+    !state.hidden.has(c.label || "unlabeled") && !(state.hideAvoided && c.fit === "avoid" && c.id !== state.data.chosen));
+}
+function confText(c) {
+  if (c.clip && c.label && c.clip[c.label] != null) return ` ${Math.round(c.clip[c.label] * 100)}%`;
+  return "";
+}
+function renderGrid() {
+  const grid = $("#grid"), d = state.data, list = visible();
+  if (!d.cands.length) {
+    grid.innerHTML = d.loading ? `<div class="empty">Searching…</div>` : `<div class="empty">No results. Try another query.</div>`;
+    state.cards.clear(); return;
+  }
+  if (grid.querySelector(".empty")) grid.innerHTML = "";
+  const keep = new Set(list.map((c) => c.id));
+  for (const [id, el] of state.cards) if (!keep.has(id)) { el.remove(); state.cards.delete(id); }
+  list.forEach((c, i) => {
+    let el = state.cards.get(c.id);
+    if (!el) {
+      el = document.createElement("div");
+      el.innerHTML = `<img loading="lazy" referrerpolicy="no-referrer" alt="">
+        <span class="badge"></span><span class="key"></span><div class="over"></div>
+        <div class="info"><div class="t"></div><div class="s"><span class="src"></span><a target="_blank" title="open source page">↗</a></div></div>`;
+      el.querySelector("img").src = c.thumb;
+      el.querySelector("img").onerror = () => el.remove();
+      el.querySelector("a").onclick = (e) => e.stopPropagation();
+      el.onclick = () => choose(c.id);
+      state.cards.set(c.id, el);
+    }
+    el.className = ["card", c.fit, c.id === d.chosen && "chosen", d.busy && c.id === state.busyId && "busy"].filter(Boolean).join(" ");
+    el.querySelector(".badge").textContent = (c.label || "?") + confText(c) + (c.clip ? "" : c.label ? " ·meta" : "");
+    el.querySelector(".key").textContent = i < 10 ? String((i + 1) % 10) : "";
+    el.querySelector(".t").textContent = c.title;
+    el.querySelector(".t").title = c.title + (c.author ? "\n" + c.author : "");
+    el.querySelector(".src").textContent = `${c.source} · ${c.license || "license ?"}` + (c.width ? ` · ${c.width}×${c.height}` : "");
+    el.querySelector("a").href = c.page_url || c.thumb;
+    grid.appendChild(el);  // moves existing nodes into the current order
+  });
+}
+function renderStatus() {
+  const d = state.data, parts = [];
+  parts.push(`${d.cands.length} candidates, ${d.pages} page${d.pages === 1 ? "" : "s"}`);
+  if (d.loading) parts.push("searching…");
+  if (d.clip_pending) parts.push(`CLIP classifying ${d.clip_pending}…`);
+  if (d.chosen_title) parts.push(`chosen: ${esc(d.chosen_title)}`);
+  if (d.skipped) parts.push("skipped");
+  $("#status").innerHTML = parts.join(" · ") + d.errors.map((e) => ` · <span class="err">${esc(e)}</span>`).join("");
+}
+
+// ------------------------------------------------------------------ actions
+async function choose(id) {
+  const file = state.current;
+  state.busyId = id; state.data.busy = true; renderGrid();
+  try {
+    await api("/api/choose", { file, id });
+    state.outVersion[file] = Date.now();
+    toast(`Saved ${file}.png`);
+    await loadRows(); await refreshRow();
+    setTimeout(() => { if (state.current === file) nextPending(); }, 350);
+  } catch (e) { toast("Error: " + e.message); await refreshRow(); }
+}
+function nextPending() {
+  const i = state.rows.findIndex((r) => r.file === state.current);
+  const rest = state.rows.slice(i + 1).concat(state.rows.slice(0, i));
+  const next = rest.find((r) => !r.chosen && !r.skipped);
+  if (next) openRow(next.file); else toast("All rows done 🎉");
+}
+function move(delta) {
+  const i = state.rows.findIndex((r) => r.file === state.current);
+  const n = state.rows[(i + delta + state.rows.length) % state.rows.length];
+  if (n) openRow(n.file);
+}
+async function more() { await api("/api/more", { file: state.current }); toast("Loading more…"); poll(true); }
+async function skip() {
+  const r = state.rows.find((x) => x.file === state.current);
+  await api("/api/skip", { file: state.current, value: !r.skipped });
+  await loadRows(); await refreshRow();
+  if (!r.skipped) nextPending();
+}
+async function search() {
+  await api("/api/query", { file: state.current, query: $("#query").value, kind: $("#kind").value });
+  $("#query").blur(); state.order = []; state.cards.clear(); $("#grid").innerHTML = "";
+  await loadRows(); await refreshRow(true); poll(true);
+}
+$("#search").onclick = search;
+$("#skip").onclick = skip;
+$("#more").onclick = more;
+$("#kind").onchange = search;
+$("#query").onkeydown = (e) => { if (e.key === "Enter") search(); if (e.key === "Escape") $("#query").blur(); };
+
+document.addEventListener("keydown", (e) => {
+  if (e.target.matches("input, select") || e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key;
+  if (k === "ArrowDown" || k === "j") { e.preventDefault(); move(1); }
+  else if (k === "ArrowUp" || k === "k") { e.preventDefault(); move(-1); }
+  else if (/^[0-9]$/.test(k)) { const c = visible()[(Number(k) + 9) % 10]; if (c) choose(c.id); }
+  else if (k === "m") more();
+  else if (k === "s") skip();
+  else if (k === "h") toggleAvoided();
+  else if (k === "r") refreshRow(true);
+  else if (k === "/") { e.preventDefault(); $("#query").focus(); $("#query").select(); }
+});
+
+// ------------------------------------------------------------------ polling
+let pollTimer = null;
+function poll(now) {
+  clearTimeout(pollTimer);
+  pollTimer = setTimeout(async () => {
+    try {
+      const d = state.data;
+      if (!d || d.loading || d.clip_pending || now) await refreshRow(!d || (d.cands.length === 0));
+      if (state.rows.some((r) => r.loading)) await loadRows();
+    } catch (e) { /* server restarting */ }
+    poll(false);
+  }, now ? 400 : 1200);
+}
+
+(async () => {
+  await loadRows();
+  const first = state.rows.find((r) => !r.chosen && !r.skipped) || state.rows[0];
+  if (first) await openRow(first.file);
+  poll(false);
+})();
+</script>
+</body>
+</html>
